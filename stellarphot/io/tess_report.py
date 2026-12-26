@@ -266,12 +266,14 @@ class TessReport:
 
         Notes
         -----
-        The uncertainty is that of the epoch and, for each period between the
+        The transit is the one nearest the first image of the target, by its
+        barycentric time of mid-exposure, as in the light curve plot. The
+        uncertainty is that of the epoch and, for each period between the
         epoch and this transit, that of the period, added in quadrature.
         """
         toi = self.toi
-        first_image = self._night_of_target()["date-obs"].min()
-        predicted = toi.transit_time_for_observation(Time([first_image]))
+        first_image = self._night_of_target().bjd.min()
+        predicted = toi.transit_time_for_observation(first_image.reshape(1))
         periods = round(
             ((predicted - toi.epoch) / toi.period).to_value(u.dimensionless_unscaled)
         )
@@ -439,6 +441,11 @@ def _read_photometry(path):
         )
     # An empty string in an ECSV file is read as a masked value.
     photometry["marker name"] = np.ma.filled(photometry["marker name"], "")
+    # Files from older versions of stellarphot hold NaN where the BJD is
+    # missing; newer ones hold a masked time.
+    bjd = photometry.bjd
+    if np.all(bjd.mask if isinstance(bjd, Time) else np.isnan(bjd)):
+        photometry.add_bjd_col()
     return photometry
 
 
