@@ -145,7 +145,9 @@ class ObservationNotes:
     Notes
     -----
     The aperture radius, star width and predicted mid-transit time, with its
-    uncertainty, start with the values from the files of the report. When the
+    uncertainty, start with the values from the files of the report. TFOP SG1
+    asks for the predicted time and uncertainty shown on the TESS Transit
+    Finder, which can differ from those of the TIC info file. When the
     measured or the predicted mid-transit time is typed in, the minutes early
     or late are worked out from the two; they are taken away again if the
     measured time is replaced by text. The button writes the notes file,
@@ -187,10 +189,10 @@ class ObservationNotes:
             ipw.Dropdown,
             "The event was",
             value="late",
-            options=["on time", "early", "late"],
+            options=["on-time", "early", "late"],
         )
         self.minutes = box(
-            ipw.Text, "Minutes early or late", placeholder="not needed if on time"
+            ipw.Text, "Minutes early or late", placeholder="not needed if on-time"
         )
         self.depth = box(ipw.Text, "Depth (ppt)", placeholder="for example: 18")
         self.event = box(
@@ -199,13 +201,10 @@ class ObservationNotes:
             value="event",
             options=["event", "ingress", "egress"],
         )
-        self.aperture_is = box(
-            ipw.Dropdown,
-            "Target aperture is",
-            options=[
-                ("uncontaminated (no other star in it)", "an uncontaminated"),
-                ("contaminated (another star is in it)", "a contaminated"),
-            ],
+        self.neighbor = box(
+            ipw.Text,
+            "Neighbor in the aperture",
+            placeholder='empty if none, or for example: dT=3.1 neighbor 1" SW',
         )
         self.aperture = box(
             ipw.Text,
@@ -231,6 +230,10 @@ class ObservationNotes:
                 tc_error.to_value("min"), precision=3, fractional=False, trim="-"
             ),
         )
+        prediction_note = ipw.HTML(
+            "The predicted Tc and its uncertainty come from your TIC info file. "
+            "Use the ones on the TESS Transit Finder (TTF) if they differ."
+        )
         self.neb_check = box(ipw.Text, "NEB check", value="No NEBcheck performed")
         self.remarks = box(
             ipw.Textarea,
@@ -255,6 +258,7 @@ class ObservationNotes:
             [
                 self.observers,
                 self.coverage,
+                prediction_note,
                 self.predicted_tc,
                 self.tc_error,
                 self.measured_tc,
@@ -262,7 +266,7 @@ class ObservationNotes:
                 self.minutes,
                 self.depth,
                 self.event,
-                self.aperture_is,
+                self.neighbor,
                 self.aperture,
                 self.fwhm,
                 self.neb_check,
@@ -283,7 +287,7 @@ class ObservationNotes:
             return
         self._timing_from_times = True
         if abs(late) < 0.5:
-            self.direction.value, self.minutes.value = "on time", ""
+            self.direction.value, self.minutes.value = "on-time", ""
         else:
             self.direction.value = "late" if late > 0 else "early"
             # Whole minutes, or tenths of a minute under ten minutes.
@@ -302,7 +306,7 @@ class ObservationNotes:
             tc_error=self.tc_error.value,
             depth=self.depth.value,
             event=self.event.value,
-            aperture_is=self.aperture_is.value,
+            neighbor=self.neighbor.value,
             aperture=self.aperture.value,
             fwhm=self.fwhm.value,
             predicted_tc=short_bjd(self.predicted_tc.value.strip()),

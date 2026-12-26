@@ -160,6 +160,13 @@ def notes_form(tmp_path):
     return ObservationNotes(night_with_transit(labeled_photometry(), tmp_path))
 
 
+def written_notes(form):
+    # Click the button of the form and return the text of the notes file.
+    form.write_button.click()
+    path = form.report.folder / form.report.names.notes
+    return path.read_text(encoding="utf-8")
+
+
 def test_observation_notes_form(notes_form):
     # The form should start with what the files already say, and the button
     # should write the notes file from what is in the boxes and show the
@@ -180,9 +187,7 @@ def test_observation_notes_form(notes_form):
     notes_form.toi_number.value = "5338"
     # 0.01 days after the predicted time, which is uncertain by 14.5 minutes.
     notes_form.measured_tc.value = "2458353.76"
-    notes_form.write_button.click()
-
-    text = (report.folder / report.names.notes).read_text(encoding="utf-8")
+    text = written_notes(notes_form)
     assert text == (
         "Ann Lee and Sam Roe/Feder observed a full on 20180823 in SR and "
         "detected a 14 min (0.97σ) late 18 ppt event using an uncontaminated "
@@ -207,7 +212,7 @@ def test_observation_notes_form(notes_form):
         ("8353.74", "14", "early"),
         # Under ten minutes, tenths of a minute are kept.
         ("8353.7550", "7.2", "late"),
-        ("8353.7502", "", "on time"),
+        ("8353.7502", "", "on-time"),
         # Not a time, so what the student chose is left alone.
         ("N/A, egress was 12 min early", "12", "early"),
     ],
@@ -229,27 +234,32 @@ def test_uncertainty_of_the_prediction_can_be_changed(notes_form):
     # The number of sigma depends on the uncertainty of the predicted time. The
     # TIC info file may hold an older ephemeris than the one the observation
     # was planned with, so the uncertainty can be typed in.
-    report = notes_form.report
     notes_form.minutes.value = "28"
 
     notes_form.tc_error.value = "7"
-    notes_form.write_button.click()
-    text = (report.folder / report.names.notes).read_text(encoding="utf-8")
+    text = written_notes(notes_form)
     assert "a 28 min (4σ) late" in text
+
+
+def test_neighbor_in_the_aperture_goes_in_the_sentence(notes_form):
+    # The sentence is worded differently when another star is in the target
+    # aperture: the star typed in the form is described after the aperture.
+    notes_form.neighbor.value = 'dT=3.1 neighbor 1" SW'
+    assert 'aperture that is contaminated with a dT=3.1 neighbor 1" SW.' in (
+        written_notes(notes_form)
+    )
 
 
 def test_changing_the_predicted_time_fills_in_the_timing_again(notes_form):
     # The predicted time can be replaced by a newer prediction. The minutes
     # early or late must then follow it, or the sentence would disagree with
     # the two times under it; and both times are written the short way.
-    report = notes_form.report
     notes_form.measured_tc.value = "2458353.76"
 
     notes_form.predicted_tc.value = "2458353.77"
 
     assert (notes_form.minutes.value, notes_form.direction.value) == ("14", "early")
-    notes_form.write_button.click()
-    text = (report.folder / report.names.notes).read_text(encoding="utf-8")
+    text = written_notes(notes_form)
     assert "3. Predicted Tc = 8353.7700\n4. Measured Tc = 8353.7600\n" in text
 
 
@@ -258,7 +268,7 @@ def test_timing_from_a_measured_time_goes_when_the_time_does(notes_form):
     # not measure it, and replace it with "N/A". The minutes worked out from
     # the number must not stay behind in the sentence.
     notes_form.measured_tc.value = "8353.7500"
-    assert notes_form.direction.value == "on time"
+    assert notes_form.direction.value == "on-time"
 
     notes_form.measured_tc.value = "N/A, the fit held Tc fixed"
 

@@ -502,6 +502,11 @@ def minutes_late(measured_tc, predicted_tc):
     return (days * u.day).to_value(u.min)
 
 
+def _article(number):
+    """The "a" or "an" before a number in digits ("8", "11", "18" take "an")."""
+    return "an" if re.match(r"8|(11|18)(\.|$)", number) else "a"
+
+
 def observation_notes(
     *,
     observers,
@@ -513,7 +518,7 @@ def observation_notes(
     tc_error,
     depth,
     event,
-    aperture_is,
+    neighbor,
     aperture,
     fwhm,
     predicted_tc,
@@ -539,7 +544,7 @@ def observation_notes(
         The filter.
 
     direction : str
-        Whether the event was "early", "late" or "on time".
+        Whether the event was "early", "late" or "on-time".
 
     minutes : str
         How many minutes early or late the event was. Not used if the event
@@ -554,9 +559,9 @@ def observation_notes(
     event : str
         What was detected, e.g. "event" or "egress".
 
-    aperture_is : str
-        Whether other stars are in the target aperture, with its article:
-        "an uncontaminated" or "a contaminated".
+    neighbor : str
+        The star that is also in the target aperture, e.g.
+        ``dT=3.1 neighbor 1" SW``. Empty if the aperture is uncontaminated.
 
     aperture : str
         The radius of the target aperture, in arcsec.
@@ -586,12 +591,13 @@ def observation_notes(
     The layout is the one TFOP SG1 asks for in the email about an observation.
     The text is meant to be read over and edited before it is sent. Anything
     given as an empty string is replaced by its name in square brackets, so
-    that what is missing is easy to find. The number of sigma is the minutes
-    early or late divided by ``tc_error``; it is left to fill in if either is
-    not a number or ``tc_error`` is zero.
+    that what is missing is easy to find. The exception is ``neighbor``: when
+    it is empty the aperture is called uncontaminated. The number of sigma is
+    the minutes early or late divided by ``tc_error``; it is left to fill in
+    if either is not a number or ``tc_error`` is zero.
     """
-    if direction == "on time":
-        timing = "an on time"
+    if direction == "on-time":
+        timing = "an on-time"
     else:
         minutes = _filled(minutes, "minutes")
         try:
@@ -604,15 +610,21 @@ def observation_notes(
             )
         except (ValueError, ZeroDivisionError):
             sigma = "[sigma]"
-        # "8", "11" and "18" are said with a vowel first.
-        article = "an" if re.match(r"8|(11|18)(\.|$)", minutes) else "a"
-        timing = f"{article} {minutes} min ({sigma}σ) {direction}"
+        timing = f"{_article(minutes)} {minutes} min ({sigma}σ) {direction}"
     aperture = _filled(aperture, "aperture radius")
+    neighbor = neighbor.strip()
+    if neighbor:
+        target_aperture = (
+            f'{_article(aperture)} {aperture}" target aperture that is '
+            f"contaminated with a {neighbor}"
+        )
+    else:
+        target_aperture = f'an uncontaminated {aperture}" target aperture'
     lines = [
         f"{_filled(observers, 'observers/observatory')} observed "
         f"{_filled(coverage, 'coverage')} on {date} in {passband} and detected "
         f"{timing} {_filled(depth, 'depth')} ppt {_filled(event, 'event')} using "
-        f'{aperture_is} {aperture}" target aperture.',
+        f"{target_aperture}.",
         "",
         f'1. Aperture radius = {aperture}"',
         f"2. Typical FWHM = {_filled(fwhm, 'FWHM')}\"",

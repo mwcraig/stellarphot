@@ -410,7 +410,7 @@ NOTES = dict(
     tc_error="31",
     depth="18",
     event="event",
-    aperture_is="an uncontaminated",
+    neighbor="",
     aperture="5.5",
     fwhm="3.5",
     predicted_tc="8353.7500",
@@ -423,7 +423,15 @@ NOTES = dict(
     "changes,expected",
     [
         # An event on time has no minutes or sigma.
-        (dict(direction="on time", minutes=""), "detected an on time 18 ppt event"),
+        (dict(direction="on-time", minutes=""), "detected an on-time 18 ppt event"),
+        # A neighbor box with only spaces in it is an empty one.
+        (dict(neighbor="  "), 'using an uncontaminated 5.5" target aperture.\n'),
+        # A neighbor in the target aperture is described after the aperture.
+        (
+            dict(neighbor='dT=3.1 neighbor 1" SW', aperture="8.1"),
+            'using an 8.1" target aperture that is contaminated with a dT=3.1 '
+            'neighbor 1" SW.\n',
+        ),
         # "8", "11" and "18" are said with a vowel first.
         (dict(minutes="8", direction="early"), "detected an 8 min (0.26σ) early 18"),
         (dict(minutes="11"), "detected an 11 min (0.35σ) late 18"),
